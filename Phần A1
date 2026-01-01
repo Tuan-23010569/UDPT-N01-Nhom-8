@@ -1,0 +1,140 @@
+Backend – User Service (Java Spring Boot)
+*Cấu trúc thư mục (pgsql)
+ user-service/
+ └─ src/main/java/com/example/userservice
+    ├─ config/
+    │   ├─ SecurityConfig.java
+    │   └─ JwtFilter.java
+    ├─ controller/
+    │   ├─ AuthController.java
+    │   └─ UserController.java
+    ├─ entity/
+    │   └─ User.java
+    ├─ repository/
+    │   └─ UserRepository.java
+    ├─ security/
+    │   └─ JwtUtil.java
+    └─ UserServiceApplication.java
+*Entity – User
+@Entity
+@Table(name = "users")
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(unique = true)
+    private String username;
+
+    private String password;
+
+    private String role; // USER / ADMIN
+
+    // getter setter
+}
+*Repository
+public interface UserRepository extends JpaRepository<User, Long> {
+    Optional<User> findByUsername(String username);
+}
+*JWT Util
+@Component
+public class JwtUtil {
+
+    private final String SECRET = "secret123";
+
+    public String generateToken(String username, String role) {
+        return Jwts.builder()
+                .setSubject(username)
+                .claim("role", role)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + 86400000))
+                .signWith(SignatureAlgorithm.HS256, SECRET)
+                .compact();
+    }
+
+    public String getUsername(String token) {
+        return Jwts.parser()
+                .setSigningKey(SECRET)
+                .parseClaimsJws(token)
+                .getBody()
+                .getSubject();
+    }
+}
+*AuthController
+@RestController
+@RequestMapping("/auth")
+public class AuthController {
+
+    @Autowired
+    private UserRepository userRepo;
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @Autowired
+    private PasswordEncoder encoder;
+
+    @PostMapping("/register")
+    public String register(@RequestBody User user) {
+        user.setPassword(encoder.encode(user.getPassword()));
+        user.setRole("USER");
+        userRepo.save(user);
+        return "Register success";
+    }
+
+    @PostMapping("/login")
+    public Map<String, String> login(@RequestBody User req) {
+        User user = userRepo.findByUsername(req.getUsername())
+                .orElseThrow();
+
+        if (!encoder.matches(req.getPassword(), user.getPassword())) {
+            throw new RuntimeException("Wrong password");
+        }
+
+        String token = jwtUtil.generateToken(user.getUsername(), user.getRole());
+        return Map.of("token", token);
+    }
+}
+*UserController
+@RestController
+@RequestMapping("/users")
+public class UserController {
+
+    @GetMapping("/me")
+    public Map<String, String> me(Authentication auth) {
+        return Map.of(
+                "username", auth.getName(),
+                "role", auth.getAuthorities().toString()
+        );
+    }
+}
+*SecurityConfig
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http.csrf().disable()
+            .authorizeHttpRequests()
+                .requestMatchers("/auth/**").permitAll()
+                .anyRequest().authenticated()
+            .and()
+            .sessionManagement()
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS);
+
+        return http.build();
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+}
+////////
+*Test backend
+POST http://localhost:8080/auth/register
+POST http://localhost:8080/auth/login
+GET  http://localhost:8080/users/me
+Authorization: Bearer <JWT>
