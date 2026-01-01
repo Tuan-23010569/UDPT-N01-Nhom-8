@@ -1,0 +1,65 @@
+Frontend – User Web (ReactJS)
+*Cấu trúc(pgsql)  
+user-web/
+ └─ src/
+    ├─ api/auth.js
+    ├─ pages/Login.jsx
+    ├─ pages/Home.jsx
+    ├─ App.jsx
+*API layer (test riêng)
+// src/api/auth.js
+import axios from "axios";
+
+const API = "http://localhost:8080";
+
+export const login = (data) =>
+  axios.post(`${API}/auth/login`, data);
+
+export const getMe = (token) =>
+  axios.get(`${API}/users/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+*Login Page
+import { login } from "../api/auth";
+
+export default function Login() {
+  const handleLogin = async () => {
+    const res = await login({
+      username: "test",
+      password: "123",
+    });
+    localStorage.setItem("token", res.data.token);
+    alert("Login success");
+  };
+
+  return <button onClick={handleLogin}>Login</button>;
+}
+*Home Page
+import { getMe } from "../api/auth";
+import { useEffect, useState } from "react";
+
+export default function Home() {
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      getMe(token).then(res => setUser(res.data));
+    }
+  }, []);
+
+  return <pre>{JSON.stringify(user, null, 2)}</pre>;
+}
+*App.jsx
+import Login from "./pages/Login";
+import Home from "./pages/Home";
+
+function App() {
+  return (
+    <>
+      <Login />
+      <Home />
+    </>
+  );
+}
+export default App;
