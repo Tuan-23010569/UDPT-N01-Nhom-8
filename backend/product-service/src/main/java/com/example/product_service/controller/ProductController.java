@@ -2,7 +2,6 @@ package com.example.product_service.controller;
 
 import java.util.List;
 
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,7 +16,7 @@ import com.example.product_service.service.ProductService;
 
 @RestController
 @RequestMapping("/products")
-@CrossOrigin(origins = "*")
+
 public class ProductController {
 
     private final ProductService service;
